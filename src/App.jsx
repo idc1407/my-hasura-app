@@ -22,8 +22,20 @@ const ADD_COMPANY = gql`
   }
 `;
 
+// 3. Delete a company by primary key
+const DELETE_COMPANY = gql`
+  mutation DeleteCompany($id: uuid!) {
+    delete_Comapny_by_pk(id: $id) {
+      id
+      Name
+    }
+  }
+`;
+
 export default function App() {
   const [companyName, setCompanyName] = useState('');
+  const [deletingId, setDeletingId] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
 
   // Load data on page load
   const { loading, error, data } = useQuery(GET_COMPANIES);
@@ -33,11 +45,29 @@ export default function App() {
     refetchQueries: [{ query: GET_COMPANIES }],
   });
 
+  const [deleteCompany] = useMutation(DELETE_COMPANY, {
+    refetchQueries: [{ query: GET_COMPANIES }],
+  });
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!companyName.trim()) return;
     await addCompany({ variables: { Name: companyName } });
     setCompanyName('');
+  };
+
+  const handleDelete = async (company) => {
+    if (!window.confirm(`Delete ${company.Name}?`)) return;
+
+    setDeleteError('');
+    setDeletingId(company.id);
+    try {
+      await deleteCompany({ variables: { id: company.id } });
+    } catch (error) {
+      setDeleteError(error.message);
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   if (loading) return <p style={{ padding: '2rem' }}>Loading companies...</p>;
@@ -60,6 +90,10 @@ export default function App() {
         </button>
       </form>
 
+      {deleteError && (
+        <p style={{ color: 'red' }}>Delete failed: {deleteError}</p>
+      )}
+
       {data?.Comapny?.length === 0 ? (
         <p>No companies found yet. Add one above!</p>
       ) : (
@@ -67,6 +101,14 @@ export default function App() {
           {data?.Comapny?.map((item) => (
             <li key={item.id}>
               <strong>{item.Name}</strong> (ID: {item.id})
+              <button
+                type="button"
+                onClick={() => handleDelete(item)}
+                disabled={deletingId === item.id}
+                style={{ marginLeft: '0.75rem', color: 'red' }}
+              >
+                {deletingId === item.id ? 'Deleting...' : 'Delete'}
+              </button>
             </li>
           ))}
         </ul>
