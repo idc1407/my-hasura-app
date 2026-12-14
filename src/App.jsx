@@ -56,7 +56,7 @@ export default function App() {
           style={{ padding: '0.5rem', marginRight: '0.5rem' }}
         />
         <button type="submit" disabled={adding} style={{ padding: '0.5rem 1rem' }}>
-          {adding ? 'Adding...' : 'Add Company'}
+          {adding ? 'Adding...' : 'Add New Company'}
         </button>
       </form>
 
