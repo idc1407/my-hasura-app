@@ -7,7 +7,7 @@ import './App.css';
 // 1. Fetch rows from your Comapny table
 const GET_COMPANIES = gql`
   query MyQuery {
-    Comapny {
+    Comapny(order_by: { Name: asc }) {
       Name
       id
     }
