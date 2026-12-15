@@ -100,7 +100,7 @@ export default function App() {
         <ul>
           {data?.Comapny?.map((item) => (
             <li key={item.id}>
-              <strong>{item.Name}</strong> (ID: {item.id})
+              <strong title={`ID: ${item.id}`}>{item.Name}</strong>
               <button
                 type="button"
                 onClick={() => handleDelete(item)}
