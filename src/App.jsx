@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import './App.css';
 
 // 1. Fetch rows from your Comapny table
 const GET_COMPANIES = gql`
@@ -34,6 +35,7 @@ const DELETE_COMPANY = gql`
 
 export default function App() {
   const [companyName, setCompanyName] = useState('');
+  const [companyToDelete, setCompanyToDelete] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [deleteError, setDeleteError] = useState('');
 
@@ -56,13 +58,13 @@ export default function App() {
     setCompanyName('');
   };
 
-  const handleDelete = async (company) => {
-    if (!window.confirm(`Delete ${company.Name}?`)) return;
-
+  const handleDelete = async () => {
+    if (!companyToDelete) return;
     setDeleteError('');
-    setDeletingId(company.id);
+    setDeletingId(companyToDelete.id);
     try {
-      await deleteCompany({ variables: { id: company.id } });
+      await deleteCompany({ variables: { id: companyToDelete.id } });
+      setCompanyToDelete(null);
     } catch (error) {
       setDeleteError(error.message);
     } finally {
@@ -103,7 +105,10 @@ export default function App() {
               <strong title={`ID: ${item.id}`}>{item.Name}</strong>
               <button
                 type="button"
-                onClick={() => handleDelete(item)}
+                onClick={() => {
+                  setDeleteError('');
+                  setCompanyToDelete(item);
+                }}
                 disabled={deletingId === item.id}
                 style={{ marginLeft: '0.75rem', color: 'red' }}
               >
@@ -112,6 +117,49 @@ export default function App() {
             </li>
           ))}
         </ul>
+      )}
+
+      {companyToDelete && (
+        <div className="modal-backdrop">
+          <section
+            className="delete-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-modal-title"
+            aria-describedby="delete-modal-description"
+          >
+            <h2 id="delete-modal-title">
+              {deletingId ? 'Deleting company...' : 'Delete company?'}
+            </h2>
+            <p id="delete-modal-description">
+              {deletingId
+                ? `Deleting ${companyToDelete.Name}.`
+                : `Are you sure you want to delete ${companyToDelete.Name}?`}
+            </p>
+            {deleteError && (
+              <p className="delete-modal-error" role="alert">
+                Delete failed: {deleteError}
+              </p>
+            )}
+            <div className="delete-modal-actions">
+              <button
+                type="button"
+                onClick={() => setCompanyToDelete(null)}
+                disabled={Boolean(deletingId)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="delete-confirm-button"
+                onClick={handleDelete}
+                disabled={Boolean(deletingId)}
+              >
+                {deletingId ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );

@@ -1,3 +1,58 @@
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 55%);
+}
+
+.delete-modal {
+  width: min(100%, 28rem);
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  box-shadow: var(--shadow);
+}
+
+.delete-modal h2 {
+  margin: 0 0 0.75rem;
+  color: var(--text-h);
+  font-size: 1.25rem;
+}
+
+.delete-modal-error {
+  margin-top: 0.75rem;
+  color: #dc2626;
+}
+
+.delete-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.delete-modal-actions button {
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+
+.delete-modal-actions button:disabled {
+  cursor: not-allowed;
+}
+
+.delete-confirm-button {
+  border: 0;
+  border-radius: 0.25rem;
+  background: #dc2626;
+  color: white;
+}
+
 .counter {
   font-size: 16px;
   padding: 5px 10px;
