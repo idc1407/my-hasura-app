@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import Modal from './components/Modal.jsx';
 import './App.css';
 
 // 1. Fetch rows from your Comapny table
@@ -76,7 +77,7 @@ export default function App() {
   if (error) return <p style={{ padding: '2rem', color: 'red' }}>Error: {error.message}</p>;
 
   return (
-    <div style={{ padding: '2rem', fontFamily: 'sans-serif' }}>
+    <main className="app-content">
       <h1>Company List</h1>
 
       <form onSubmit={handleSubmit} style={{ marginBottom: '1.5rem' }}>
@@ -99,7 +100,7 @@ export default function App() {
       {data?.Comapny?.length === 0 ? (
         <p>No companies found yet. Add one above!</p>
       ) : (
-        <ul>
+        <ul className="company-list">
           {data?.Comapny?.map((item) => (
             <li key={item.id}>
               <strong title={`ID: ${item.id}`}>{item.Name}</strong>
@@ -119,19 +120,17 @@ export default function App() {
         </ul>
       )}
 
-      {companyToDelete && (
-        <div className="modal-backdrop">
-          <section
-            className="delete-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-modal-title"
-            aria-describedby="delete-modal-description"
-          >
-            <h2 id="delete-modal-title">
-              {deletingId ? 'Deleting company...' : 'Delete company?'}
-            </h2>
-            <p id="delete-modal-description">
+      <Modal
+        isOpen={Boolean(companyToDelete)}
+        onClose={() => setCompanyToDelete(null)}
+        title={deletingId ? 'Deleting company...' : 'Delete company?'}
+        dialogClassName="delete-modal"
+        closeOnBackdrop={!deletingId}
+        closeOnEscape={!deletingId}
+      >
+        {companyToDelete && (
+          <>
+            <p>
               {deletingId
                 ? `Deleting ${companyToDelete.Name}.`
                 : `Are you sure you want to delete ${companyToDelete.Name}?`}
@@ -158,9 +157,9 @@ export default function App() {
                 {deletingId ? 'Deleting...' : 'Delete'}
               </button>
             </div>
-          </section>
-        </div>
-      )}
-    </div>
+          </>
+        )}
+      </Modal>
+    </main>
   );
 }
