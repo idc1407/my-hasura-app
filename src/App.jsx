@@ -1,13 +1,23 @@
 import React, { useState } from 'react';
 import { gql } from '@apollo/client';
-import { useQuery, useMutation } from '@apollo/client/react';
+import { useQuery, useLazyQuery, useMutation } from '@apollo/client/react';
 import Modal from './components/Modal.jsx';
+import CompanyDetails from './components/CompanyDetails.jsx';
 import './App.css';
 
 // 1. Fetch rows from your Comapny table
 const GET_COMPANIES = gql`
   query MyQuery {
     Comapny(order_by: { Name: asc }) {
+      Name
+      id
+    }
+  }
+`;
+
+const GET_COMPANY_BY_ID = gql`
+  query GetCompanyById($id: uuid!) {
+    Comapny_by_pk(id: $id) {
       Name
       id
     }
@@ -37,11 +47,20 @@ const DELETE_COMPANY = gql`
 export default function App() {
   const [companyName, setCompanyName] = useState('');
   const [companyToDelete, setCompanyToDelete] = useState(null);
+  const [selectedCompanyId, setSelectedCompanyId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [deleteError, setDeleteError] = useState('');
 
   // Load data on page load
   const { loading, error, data } = useQuery(GET_COMPANIES);
+  const [
+    fetchCompany,
+    {
+      loading: loadingCompany,
+      error: companyDetailsError,
+      data: companyDetailsData,
+    },
+  ] = useLazyQuery(GET_COMPANY_BY_ID);
 
   // Add a new company and refresh the list
   const [addCompany, { loading: adding }] = useMutation(ADD_COMPANY, {
@@ -57,6 +76,11 @@ export default function App() {
     if (!companyName.trim()) return;
     await addCompany({ variables: { Name: companyName } });
     setCompanyName('');
+  };
+
+  const handleViewCompany = (id) => {
+    setSelectedCompanyId(id);
+    fetchCompany({ variables: { id }, fetchPolicy: 'network-only' });
   };
 
   const handleDelete = async () => {
@@ -106,6 +130,13 @@ export default function App() {
               <strong title={`ID: ${item.id}`}>{item.Name}</strong>
               <button
                 type="button"
+                onClick={() => handleViewCompany(item.id)}
+                style={{ marginLeft: '0.75rem' }}
+              >
+                View
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setDeleteError('');
                   setCompanyToDelete(item);
@@ -119,6 +150,36 @@ export default function App() {
           ))}
         </ul>
       )}
+
+      <Modal
+        isOpen={Boolean(selectedCompanyId)}
+        onClose={() => setSelectedCompanyId(null)}
+        title="Company Details"
+        dialogClassName="company-details-modal"
+      >
+        {loadingCompany && <p>Loading company...</p>}
+        {companyDetailsError && (
+          <p role="alert">Error loading company: {companyDetailsError.message}</p>
+        )}
+        {!loadingCompany &&
+          !companyDetailsError &&
+          companyDetailsData?.Comapny_by_pk?.id === selectedCompanyId && (
+            <CompanyDetails
+              company={companyDetailsData.Comapny_by_pk}
+              onClose={() => setSelectedCompanyId(null)}
+            />
+          )}
+        {!loadingCompany &&
+          !companyDetailsError &&
+          companyDetailsData?.Comapny_by_pk === null && (
+            <p>Company not found.</p>
+          )}
+        {selectedCompanyId &&
+          !loadingCompany &&
+          !companyDetailsError &&
+          companyDetailsData?.Comapny_by_pk?.id !== selectedCompanyId &&
+          companyDetailsData?.Comapny_by_pk !== null && <p>Loading company...</p>}
+      </Modal>
 
       <Modal
         isOpen={Boolean(companyToDelete)}

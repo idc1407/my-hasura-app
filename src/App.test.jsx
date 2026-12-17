@@ -5,7 +5,9 @@ import userEvent from '@testing-library/user-event';
 
 const mocks = vi.hoisted(() => ({
   useQuery: vi.fn(),
+  useLazyQuery: vi.fn(),
   useMutation: vi.fn(),
+  fetchCompany: vi.fn(),
   addCompany: vi.fn(),
   deleteCompany: vi.fn(),
 }));
@@ -17,6 +19,7 @@ vi.mock('@apollo/client', () => ({
 
 vi.mock('@apollo/client/react', () => ({
   useQuery: mocks.useQuery,
+  useLazyQuery: mocks.useLazyQuery,
   useMutation: mocks.useMutation,
 }));
 
@@ -35,6 +38,15 @@ describe('App', () => {
         ],
       },
     });
+    mocks.fetchCompany.mockResolvedValue({});
+    mocks.useLazyQuery.mockReturnValue([
+      mocks.fetchCompany,
+      {
+        loading: false,
+        error: undefined,
+        data: { Comapny_by_pk: { id: 'company-1', Name: 'Acme' } },
+      },
+    ]);
     mocks.addCompany.mockResolvedValue({});
     mocks.deleteCompany.mockResolvedValue({});
     mocks.useMutation.mockImplementation((document) => {
@@ -51,6 +63,29 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Company List' })).toBeInTheDocument();
     expect(screen.getByText('Acme')).toBeInTheDocument();
     expect(screen.getByText('Globex')).toBeInTheDocument();
+  });
+
+  it('shows an individual company in a modal and closes it', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const acmeRow = screen.getByText('Acme').closest('li');
+    await user.click(within(acmeRow).getByRole('button', { name: 'View' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Company Details' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Acme')).toBeInTheDocument();
+    expect(within(dialog).getByText('company-1')).toBeInTheDocument();
+    expect(mocks.fetchCompany).toHaveBeenCalledWith({
+      variables: { id: 'company-1' },
+      fetchPolicy: 'network-only',
+    });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    expect(screen.getByText('Acme')).toBeInTheDocument();
+    expect(screen.getByText('Globex')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('adds a company and clears the input', async () => {

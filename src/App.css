@@ -14,6 +14,26 @@
   text-align: left;
 }
 
+.company-details dl {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.company-details dl > div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.company-details dt {
+  font-weight: 700;
+}
+
+.company-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .delete-modal-error {
   margin-top: 0.75rem;
   color: #dc2626;
