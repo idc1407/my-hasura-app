@@ -216,6 +216,52 @@ describe('App', () => {
     expect(input).toHaveValue('');
   });
 
+  it('clears an active search and navigates to the added company', async () => {
+    mocks.useQuery.mockReturnValue({
+      loading: false,
+      error: undefined,
+      refetch: mocks.refetchCompanies,
+      data: {
+        Comapny: [],
+        Comapny_aggregate: { aggregate: { count: 25 } },
+      },
+    });
+    mocks.addCompany.mockResolvedValue({
+      data: {
+        insert_Comapny_one: { id: 'company-37', Name: 'Test37' },
+      },
+    });
+    mocks.queryPosition.mockResolvedValue({
+      data: { Comapny_aggregate: { aggregate: { count: 20 } } },
+    });
+    const user = userEvent.setup();
+    render(<App />);
+
+    const searchInput = screen.getByRole('searchbox', {
+      name: 'Search companies',
+    });
+    await user.type(searchInput, 'Test25');
+    await user.type(screen.getByPlaceholderText('Enter company name...'), 'Test37');
+    await user.click(screen.getByRole('button', { name: 'Add New Company' }));
+
+    expect(mocks.queryPosition).toHaveBeenLastCalledWith({
+      query: expect.anything(),
+      variables: { name: 'Test37', search: '%%' },
+      fetchPolicy: 'network-only',
+    });
+    expect(mocks.refetchCompanies).toHaveBeenLastCalledWith({
+      limit: 10,
+      offset: 20,
+      search: '%%',
+    });
+    expect(searchInput).toHaveValue('');
+    expect(mocks.useQuery.mock.calls.at(-1)[1].variables).toEqual({
+      limit: 10,
+      offset: 20,
+      search: '%%',
+    });
+  });
+
   it('opens the delete dialog and deletes the selected company', async () => {
     const user = userEvent.setup();
     render(<App />);

@@ -138,7 +138,7 @@ export default function App() {
       companyWasAdded = true;
       setCompanyName('');
 
-      const search = `%${searchTerm}%`;
+      const search = '%%';
       const { data: positionData } = await client.query({
         query: GET_COMPANY_POSITION,
         variables: {
@@ -154,12 +154,13 @@ export default function App() {
       }
 
       const newPageIndex = Math.floor(precedingCount / PAGE_SIZE);
+      setSearchTerm('');
+      setPageIndex(newPageIndex);
       await refetchCompanies({
         limit: PAGE_SIZE,
         offset: newPageIndex * PAGE_SIZE,
         search,
       });
-      setPageIndex(newPageIndex);
     } catch (error) {
       setAddError(
         companyWasAdded
