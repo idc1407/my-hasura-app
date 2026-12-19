@@ -6,11 +6,23 @@ import CompanyDetails from './components/CompanyDetails.jsx';
 import './App.css';
 
 // 1. Fetch rows from your Comapny table
+const PAGE_SIZE = 10;
+
 const GET_COMPANIES = gql`
-  query MyQuery {
-    Comapny(order_by: { Name: asc }) {
+  query MyQuery($limit: Int!, $offset: Int!, $search: String!) {
+    Comapny(
+      limit: $limit
+      offset: $offset
+      order_by: { Name: asc }
+      where: { Name: { _ilike: $search } }
+    ) {
       Name
       id
+    }
+    Comapny_aggregate(where: { Name: { _ilike: $search } }) {
+      aggregate {
+        count
+      }
     }
   }
 `;
@@ -50,9 +62,17 @@ export default function App() {
   const [selectedCompanyId, setSelectedCompanyId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [deleteError, setDeleteError] = useState('');
+  const [pageIndex, setPageIndex] = useState(0);
+  const [searchTerm, setSearchTerm] = useState('');
 
   // Load data on page load
-  const { loading, error, data } = useQuery(GET_COMPANIES);
+  const { loading, error, data } = useQuery(GET_COMPANIES, {
+    variables: {
+      limit: PAGE_SIZE,
+      offset: pageIndex * PAGE_SIZE,
+      search: `%${searchTerm}%`,
+    },
+  });
   const [
     fetchCompany,
     {
@@ -64,11 +84,29 @@ export default function App() {
 
   // Add a new company and refresh the list
   const [addCompany, { loading: adding }] = useMutation(ADD_COMPANY, {
-    refetchQueries: [{ query: GET_COMPANIES }],
+    refetchQueries: [
+      {
+        query: GET_COMPANIES,
+        variables: {
+          limit: PAGE_SIZE,
+          offset: 0,
+          search: `%${searchTerm}%`,
+        },
+      },
+    ],
   });
 
   const [deleteCompany] = useMutation(DELETE_COMPANY, {
-    refetchQueries: [{ query: GET_COMPANIES }],
+    refetchQueries: [
+      {
+        query: GET_COMPANIES,
+        variables: {
+          limit: PAGE_SIZE,
+          offset: pageIndex * PAGE_SIZE,
+          search: `%${searchTerm}%`,
+        },
+      },
+    ],
   });
 
   const handleSubmit = async (e) => {
@@ -76,6 +114,7 @@ export default function App() {
     if (!companyName.trim()) return;
     await addCompany({ variables: { Name: companyName } });
     setCompanyName('');
+    setPageIndex(0);
   };
 
   const handleViewCompany = (id) => {
@@ -90,6 +129,12 @@ export default function App() {
     try {
       await deleteCompany({ variables: { id: companyToDelete.id } });
       setCompanyToDelete(null);
+      const remainingCount = Math.max(
+        0,
+        (data?.Comapny_aggregate?.aggregate?.count ?? 0) - 1,
+      );
+      const remainingPageCount = Math.max(1, Math.ceil(remainingCount / PAGE_SIZE));
+      setPageIndex((currentPage) => Math.min(currentPage, remainingPageCount - 1));
     } catch (error) {
       setDeleteError(error.message);
     } finally {
@@ -97,8 +142,12 @@ export default function App() {
     }
   };
 
-  if (loading) return <p style={{ padding: '2rem' }}>Loading companies...</p>;
   if (error) return <p style={{ padding: '2rem', color: 'red' }}>Error: {error.message}</p>;
+
+  const totalCount = data?.Comapny_aggregate?.aggregate?.count ?? 0;
+  const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const visibleStart = totalCount === 0 ? 0 : pageIndex * PAGE_SIZE + 1;
+  const visibleEnd = Math.min((pageIndex + 1) * PAGE_SIZE, totalCount);
 
   return (
     <main className="app-content">
@@ -117,12 +166,32 @@ export default function App() {
         </button>
       </form>
 
+      <div className="company-search">
+        <label htmlFor="company-search">Search companies</label>
+        <input
+          id="company-search"
+          type="search"
+          value={searchTerm}
+          onChange={(event) => {
+            setSearchTerm(event.target.value);
+            setPageIndex(0);
+          }}
+          placeholder="Search by company name..."
+        />
+      </div>
+
       {deleteError && (
         <p style={{ color: 'red' }}>Delete failed: {deleteError}</p>
       )}
 
-      {data?.Comapny?.length === 0 ? (
-        <p>No companies found yet. Add one above!</p>
+      {loading ? (
+        <p aria-live="polite">Loading companies...</p>
+      ) : data?.Comapny?.length === 0 ? (
+        <p>
+          {searchTerm
+            ? `No companies match "${searchTerm}".`
+            : 'No companies found yet. Add one above!'}
+        </p>
       ) : (
         <ul className="company-list">
           {data?.Comapny?.map((item) => (
@@ -149,6 +218,35 @@ export default function App() {
             </li>
           ))}
         </ul>
+      )}
+
+      {totalCount > 0 && (
+        <nav className="pagination" aria-label="Company list pagination">
+          <button
+            type="button"
+            onClick={() => setPageIndex((currentPage) => Math.max(0, currentPage - 1))}
+            disabled={pageIndex === 0}
+          >
+            Previous
+          </button>
+          <span aria-live="polite">
+            Page {pageIndex + 1} of {pageCount}
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              setPageIndex((currentPage) =>
+                Math.min(pageCount - 1, currentPage + 1),
+              )
+            }
+            disabled={pageIndex >= pageCount - 1}
+          >
+            Next
+          </button>
+          <span className="pagination-range">
+            {visibleStart}-{visibleEnd} of {totalCount}
+          </span>
+        </nav>
       )}
 
       <Modal

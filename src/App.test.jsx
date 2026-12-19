@@ -36,6 +36,9 @@ describe('App', () => {
           { id: 'company-1', Name: 'Acme' },
           { id: 'company-2', Name: 'Globex' },
         ],
+        Comapny_aggregate: {
+          aggregate: { count: 2 },
+        },
       },
     });
     mocks.fetchCompany.mockResolvedValue({});
@@ -63,6 +66,73 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Company List' })).toBeInTheDocument();
     expect(screen.getByText('Acme')).toBeInTheDocument();
     expect(screen.getByText('Globex')).toBeInTheDocument();
+  });
+
+  it('paginates the company list', async () => {
+    const companies = Array.from({ length: 12 }, (_, index) => ({
+      id: `company-${index + 1}`,
+      Name: `Company ${index + 1}`,
+    }));
+    mocks.useQuery.mockReturnValue({
+      loading: false,
+      error: undefined,
+      data: {
+        Comapny: companies,
+        Comapny_aggregate: {
+          aggregate: { count: 12 },
+        },
+      },
+    });
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
+    expect(screen.getByText('1-10 of 12')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('11-12 of 12')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(mocks.useQuery.mock.calls.at(-1)).toEqual([
+      expect.anything(),
+      {
+        variables: { limit: 10, offset: 10, search: '%%' },
+      },
+    ]);
+  });
+
+  it('searches companies by name', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search companies' }), 'Ac');
+
+    expect(mocks.useQuery.mock.calls.at(-1)).toEqual([
+      expect.anything(),
+      {
+        variables: { limit: 10, offset: 0, search: '%Ac%' },
+      },
+    ]);
+  });
+
+  it('keeps search input focus while search results are loading', async () => {
+    mocks.useQuery.mockReturnValue({
+      loading: true,
+      error: undefined,
+      data: undefined,
+    });
+    const user = userEvent.setup();
+    render(<App />);
+
+    const searchInput = screen.getByRole('searchbox', {
+      name: 'Search companies',
+    });
+    await user.type(searchInput, 'Ac');
+
+    expect(searchInput).toHaveFocus();
+    expect(screen.getByText('Loading companies...')).toBeInTheDocument();
   });
 
   it('shows an individual company in a modal and closes it', async () => {
