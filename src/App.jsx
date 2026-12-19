@@ -66,7 +66,7 @@ export default function App() {
   const [searchTerm, setSearchTerm] = useState('');
 
   // Load data on page load
-  const { loading, error, data } = useQuery(GET_COMPANIES, {
+  const { loading, error, data, refetch: refetchCompanies } = useQuery(GET_COMPANIES, {
     variables: {
       limit: PAGE_SIZE,
       offset: pageIndex * PAGE_SIZE,
@@ -83,18 +83,7 @@ export default function App() {
   ] = useLazyQuery(GET_COMPANY_BY_ID);
 
   // Add a new company and refresh the list
-  const [addCompany, { loading: adding }] = useMutation(ADD_COMPANY, {
-    refetchQueries: [
-      {
-        query: GET_COMPANIES,
-        variables: {
-          limit: PAGE_SIZE,
-          offset: 0,
-          search: `%${searchTerm}%`,
-        },
-      },
-    ],
-  });
+  const [addCompany, { loading: adding }] = useMutation(ADD_COMPANY);
 
   const [deleteCompany] = useMutation(DELETE_COMPANY, {
     refetchQueries: [
@@ -113,6 +102,11 @@ export default function App() {
     e.preventDefault();
     if (!companyName.trim()) return;
     await addCompany({ variables: { Name: companyName } });
+    await refetchCompanies({
+      limit: PAGE_SIZE,
+      offset: 0,
+      search: `%${searchTerm}%`,
+    });
     setCompanyName('');
     setPageIndex(0);
   };

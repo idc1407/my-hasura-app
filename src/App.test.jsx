@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   useLazyQuery: vi.fn(),
   useMutation: vi.fn(),
   fetchCompany: vi.fn(),
+  refetchCompanies: vi.fn(),
   addCompany: vi.fn(),
   deleteCompany: vi.fn(),
 }));
@@ -31,6 +32,7 @@ describe('App', () => {
     mocks.useQuery.mockReturnValue({
       loading: false,
       error: undefined,
+      refetch: mocks.refetchCompanies,
       data: {
         Comapny: [
           { id: 'company-1', Name: 'Acme' },
@@ -42,6 +44,7 @@ describe('App', () => {
       },
     });
     mocks.fetchCompany.mockResolvedValue({});
+    mocks.refetchCompanies.mockResolvedValue({});
     mocks.useLazyQuery.mockReturnValue([
       mocks.fetchCompany,
       {
@@ -168,6 +171,11 @@ describe('App', () => {
 
     expect(mocks.addCompany).toHaveBeenCalledWith({
       variables: { Name: 'Initech' },
+    });
+    expect(mocks.refetchCompanies).toHaveBeenCalledWith({
+      limit: 10,
+      offset: 0,
+      search: '%%',
     });
     expect(input).toHaveValue('');
   });
