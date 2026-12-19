@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { gql } from '@apollo/client';
-import { useQuery, useLazyQuery, useMutation } from '@apollo/client/react';
+import {
+  useApolloClient,
+  useQuery,
+  useLazyQuery,
+  useMutation,
+} from '@apollo/client/react';
 import Modal from './components/Modal.jsx';
 import CompanyDetails from './components/CompanyDetails.jsx';
 import './App.css';
@@ -20,6 +25,23 @@ const GET_COMPANIES = gql`
       id
     }
     Comapny_aggregate(where: { Name: { _ilike: $search } }) {
+      aggregate {
+        count
+      }
+    }
+  }
+`;
+
+const GET_COMPANY_POSITION = gql`
+  query GetCompanyPosition($name: String!, $search: String!) {
+    Comapny_aggregate(
+      where: {
+        _and: [
+          { Name: { _ilike: $search } }
+          { Name: { _lt: $name } }
+        ]
+      }
+    ) {
       aggregate {
         count
       }
@@ -62,8 +84,10 @@ export default function App() {
   const [selectedCompanyId, setSelectedCompanyId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [deleteError, setDeleteError] = useState('');
+  const [addError, setAddError] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
+  const client = useApolloClient();
 
   // Load data on page load
   const { loading, error, data, refetch: refetchCompanies } = useQuery(GET_COMPANIES, {
@@ -101,14 +125,48 @@ export default function App() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!companyName.trim()) return;
-    await addCompany({ variables: { Name: companyName } });
-    await refetchCompanies({
-      limit: PAGE_SIZE,
-      offset: 0,
-      search: `%${searchTerm}%`,
-    });
-    setCompanyName('');
-    setPageIndex(0);
+    setAddError('');
+    let companyWasAdded = false;
+    try {
+      const { data: mutationData } = await addCompany({
+        variables: { Name: companyName },
+      });
+      const addedCompany = mutationData?.insert_Comapny_one;
+      if (!addedCompany) {
+        throw new Error('The server did not return the added company.');
+      }
+      companyWasAdded = true;
+      setCompanyName('');
+
+      const search = `%${searchTerm}%`;
+      const { data: positionData } = await client.query({
+        query: GET_COMPANY_POSITION,
+        variables: {
+          name: addedCompany.Name,
+          search,
+        },
+        fetchPolicy: 'network-only',
+      });
+      const precedingCount =
+        positionData?.Comapny_aggregate?.aggregate?.count;
+      if (typeof precedingCount !== 'number') {
+        throw new Error('The server did not return the company position.');
+      }
+
+      const newPageIndex = Math.floor(precedingCount / PAGE_SIZE);
+      await refetchCompanies({
+        limit: PAGE_SIZE,
+        offset: newPageIndex * PAGE_SIZE,
+        search,
+      });
+      setPageIndex(newPageIndex);
+    } catch (error) {
+      setAddError(
+        companyWasAdded
+          ? `Company added, but the list could not be refreshed: ${error.message}`
+          : `Add failed: ${error.message}`,
+      );
+    }
   };
 
   const handleViewCompany = (id) => {
@@ -159,6 +217,8 @@ export default function App() {
           {adding ? 'Adding...' : 'Add New Company'}
         </button>
       </form>
+
+      {addError && <p role="alert">{addError}</p>}
 
       <div className="company-search">
         <label htmlFor="company-search">Search companies</label>

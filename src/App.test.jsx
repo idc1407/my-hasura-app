@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   useQuery: vi.fn(),
   useLazyQuery: vi.fn(),
   useMutation: vi.fn(),
+  queryPosition: vi.fn(),
   fetchCompany: vi.fn(),
   refetchCompanies: vi.fn(),
   addCompany: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('@apollo/client', () => ({
 }));
 
 vi.mock('@apollo/client/react', () => ({
+  useApolloClient: () => ({ query: mocks.queryPosition }),
   useQuery: mocks.useQuery,
   useLazyQuery: mocks.useLazyQuery,
   useMutation: mocks.useMutation,
@@ -45,6 +47,9 @@ describe('App', () => {
     });
     mocks.fetchCompany.mockResolvedValue({});
     mocks.refetchCompanies.mockResolvedValue({});
+    mocks.queryPosition.mockResolvedValue({
+      data: { Comapny_aggregate: { aggregate: { count: 0 } } },
+    });
     mocks.useLazyQuery.mockReturnValue([
       mocks.fetchCompany,
       {
@@ -53,7 +58,11 @@ describe('App', () => {
         data: { Comapny_by_pk: { id: 'company-1', Name: 'Acme' } },
       },
     ]);
-    mocks.addCompany.mockResolvedValue({});
+    mocks.addCompany.mockResolvedValue({
+      data: {
+        insert_Comapny_one: { id: 'company-new', Name: 'Initech' },
+      },
+    });
     mocks.deleteCompany.mockResolvedValue({});
     mocks.useMutation.mockImplementation((document) => {
       if (document.includes('AddCompany')) {
@@ -162,21 +171,48 @@ describe('App', () => {
   });
 
   it('adds a company and clears the input', async () => {
+    mocks.useQuery.mockReturnValue({
+      loading: false,
+      error: undefined,
+      refetch: mocks.refetchCompanies,
+      data: {
+        Comapny: Array.from({ length: 10 }, (_, index) => ({
+          id: `company-${index + 1}`,
+          Name: `Company ${index + 1}`,
+        })),
+        Comapny_aggregate: { aggregate: { count: 25 } },
+      },
+    });
+    mocks.addCompany.mockResolvedValue({
+      data: {
+        insert_Comapny_one: { id: 'company-25', Name: 'Test25' },
+      },
+    });
+    mocks.queryPosition.mockResolvedValue({
+      data: { Comapny_aggregate: { aggregate: { count: 20 } } },
+    });
     const user = userEvent.setup();
     render(<App />);
 
     const input = screen.getByPlaceholderText('Enter company name...');
-    await user.type(input, 'Initech');
+    await user.type(input, 'Test25');
     await user.click(screen.getByRole('button', { name: 'Add New Company' }));
 
     expect(mocks.addCompany).toHaveBeenCalledWith({
-      variables: { Name: 'Initech' },
+      variables: { Name: 'Test25' },
+    });
+    expect(mocks.queryPosition).toHaveBeenCalledWith({
+      query: expect.anything(),
+      variables: { name: 'Test25', search: '%%' },
+      fetchPolicy: 'network-only',
     });
     expect(mocks.refetchCompanies).toHaveBeenCalledWith({
       limit: 10,
-      offset: 0,
+      offset: 20,
       search: '%%',
     });
+    expect(mocks.useQuery.mock.calls.at(-1)[1].variables.offset).toBe(20);
+    expect(screen.getByText('Page 3 of 3')).toBeInTheDocument();
     expect(input).toHaveValue('');
   });
 
